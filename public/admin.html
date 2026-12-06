@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Gateway Admin</title>
+<style>
+  :root { --bg:#0a0f16; --panel:#111823; --line:#22303f; --ink:#e6eef8; --muted:#8fa0b5; --accent:#38bdf8; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:22px 28px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  h1 { margin:0; font-size:1.2rem; }
+  .badge { font-size:.72rem; color:var(--accent); border:1px solid #1e4b63; background:#0b2431; padding:4px 10px; border-radius:999px; }
+  main { max-width:1100px; margin:0 auto; padding:26px 20px 60px; display:grid; gap:22px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; }
+  h2 { font-size:.78rem; text-transform:uppercase; letter-spacing:.09em; color:var(--muted); margin:0 0 14px; }
+  table { width:100%; border-collapse:collapse; font-size:.85rem; }
+  th, td { text-align:left; padding:9px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:500; font-size:.75rem; }
+  td code { color:#9bd7ff; }
+  .status { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.75rem; }
+  .s2 { background:#0b3320; color:#63e6a8; } .s4 { background:#3a2410; color:#fbbf24; } .s5 { background:#3b1119; color:#fb7185; }
+  .empty { color:var(--muted); font-size:.85rem; }
+  .hint { color:#5f7085; font-size:.78rem; margin-top:12px; line-height:1.5; }
+  @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header><h1>API Gateway</h1><span class="badge" id="uptime">online</span></header>
+<main>
+  <div class="grid">
+    <section>
+      <h2>Routes</h2>
+      <table><thead><tr><th>Prefix</th><th>Upstream</th><th>Timeout</th></tr></thead><tbody id="routes"></tbody></table>
+      <p class="hint">The longest matching prefix wins. Requests must include the <code>x-api-key</code> header.</p>
+    </section>
+    <section>
+      <h2>API Keys</h2>
+      <table><thead><tr><th>Name</th><th>Key</th><th>Bucket</th></tr></thead><tbody id="keys"></tbody></table>
+      <p class="hint">Token buckets refill continuously. A refused request returns 429 with Retry-After.</p>
+    </section>
+  </div>
+  <section>
+    <h2>Recent requests</h2>
+    <table><thead><tr><th>ID</th><th>Method</th><th>Path</th><th>Status</th><th>ms</th><th>Upstream</th></tr></thead><tbody id="logs"></tbody></table>
+    <p class="empty" id="empty">No requests logged yet.</p>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  async function refresh() {
+    const response = await fetch("/admin/api");
+    const data = await response.json();
+    $("routes").innerHTML = data.routes.map((r) =>
+      "<tr><td><code>" + r.prefix + "</code></td><td>" + r.target + "</td><td>" + r.timeoutMs + " ms</td></tr>"
+    ).join("");
+    $("keys").innerHTML = data.keys.map((k) =>
+      "<tr><td>" + k.name + "</td><td><code>" + k.key + "</code></td><td>" + k.capacity + " / " + k.refillPerSec + "/s</td></tr>"
+    ).join("");
+    $("logs").innerHTML = data.logs.map((l) => {
+      const cls = l.status >= 500 ? "s5" : l.status >= 400 ? "s4" : "s2";
+      return "<tr><td><code>" + l.id + "</code></td><td>" + l.method + "</td><td>" + l.path +
+        "</td><td><span class='status " + cls + "'>" + (l.status || "-") + "</span></td><td>" +
+        (l.ms || 0) + "</td><td>" + (l.upstream || "-") + "</td></tr>";
+    }).join("");
+    $("empty").style.display = data.logs.length ? "none" : "block";
+  }
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>

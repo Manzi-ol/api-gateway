@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: api-gateway
+    runtime: node
+    plan: free
+    buildCommand: "npm install"
+    startCommand: "node server.mjs"
+    envVars:
+      - key: NODE_VERSION
+        value: "20.11.1"
